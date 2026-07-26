@@ -27,3 +27,7 @@ dist-ssr
 data/
 *.db-*
 *.db
+.env*
+.flaskenv*
+!.env.project
+!.env.vault
