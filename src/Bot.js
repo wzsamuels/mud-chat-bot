@@ -19,6 +19,7 @@ export class Bot {
   #llm;
   #slm;
   #markov;
+  #gpt;
   #activeGenerator;
 
   systemCommands = {
@@ -27,15 +28,18 @@ export class Bot {
   };
 
   constructor(generator = 'markov') {
-    if (!['llm', 'slm', 'markov'].includes(generator)) {
-      throw new Error(`Invalid generator type: ${generator}. Must be either 'llm', 'slm', or 'markov'.`);
+    if (!['llm', 'slm', 'markov', 'gpt'].includes(generator)) {
+      throw new Error(`Invalid generator type: ${generator}. Must be either 'llm', 'slm', 'markov', or 'gpt'.`);
     }
 
     this.#llm = new LLMGenerator();
     this.#slm = new SLMGenerator();
     this.#markov = new MarkovGenerator();
+    this.#gpt = new GPTGenerator();
 
     switch (generator) {
+      case 'gpt':
+        this.#activeGenerator = this.#gpt;
       case 'llm':
         this.#activeGenerator = this.#llm;
         break;
@@ -78,8 +82,8 @@ export class Bot {
     const gen = generator?.toLowerCase().trim();
     console.log(gen)
 
-    if (!gen || (gen !== 'llm' && gen !== 'markov' && gen !== 'slm')) {
-      return [`This command requires an argument of either "llm", "markov", or "slm".`];
+    if (!gen || (gen !== 'llm' && gen !== 'markov' && gen !== 'slm' && gen !== 'gpt')) {
+      return [`This command requires an argument of either "llm", "markov", "slm", or "gpt".`];
     }
       
     if (gen === 'markov') {
@@ -88,6 +92,9 @@ export class Bot {
     } else if (gen === 'slm') {
       this.#activeGenerator = this.#slm;
       return [`Active generator set to SLM.`];
+    } else if (gen === 'gpt') {
+      this.#activeGenerator = this.#gpt;
+      return [`Active generator set to GPT.`];
     } else {
       this.#activeGenerator = this.#llm;
       return [`Active generator set to LLM.`]
