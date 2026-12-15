@@ -29,7 +29,8 @@ MemoryMax=1G
 TasksMax=64
 
 # Sandboxing: read-only filesystem except the bot's own logs/ and data/
-# (data/settings.json holds the LLM prompt and temperature).
+# (data/settings.json holds the LLM prompt and temperature, data/markov.json the
+# Markov persona, weights and chaos).
 ReadWritePaths=/srv/chatbot/mud-chat-bot/logs /srv/chatbot/mud-chat-bot/data
 NoNewPrivileges=yes
 ProtectSystem=strict
