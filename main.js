@@ -1,5 +1,4 @@
 import net from 'net';
-import readline from 'readline';
 import {
   BOT_NAME,
   BOT_PASSWORD,
