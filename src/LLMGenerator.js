@@ -27,7 +27,9 @@ class LLMGenerator {
   }
 
   constructor() {
-    this.#ai = new GoogleGenAI({});
+    // @google/genai 3 defaults to the v1 API. Stay on v1beta (the 1.x/2.x default),
+    // where model aliases like gemini-flash-latest and preview models live.
+    this.#ai = new GoogleGenAI({ apiVersion: 'v1beta' });
     this.#loadSettings();
   }
 
@@ -114,7 +116,7 @@ class LLMGenerator {
     try {
       if (fs.existsSync(SETTINGS_FILE_PATH)) {
         const settings = JSON.parse(fs.readFileSync(SETTINGS_FILE_PATH, 'utf8'));
-        this.prompt = settings.prompt || PUNK_PROMPT;
+        this.prompt = settings.prompt || this.prompt;
         this.temperature = settings.temperature || DEFAULT_TEMP;
       }
     } catch (error) {
@@ -143,7 +145,7 @@ class LLMGenerator {
       return [`Invalid prompt, idiot.`];
     }
 
-    bot.clearChatHistory();
+    this.clearChatHistory();
     this.#promptHistory.push(this.prompt);
     
     if (this.#promptHistory.length >= MAX_PROMPT_HISTORY_LENGTH) {

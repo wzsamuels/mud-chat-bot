@@ -1,0 +1,60 @@
+# systemd unit for mud-chat-bot on the home server.
+# Setup: markov-api/docs/home-server.md.
+# Install: sudo cp deploy/mud-bot.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now mud-bot
+#
+# Runs as the unprivileged `chatbot` user. It connects out to the MUD and the
+# Gemini API, and to markov-api / the SLM API on 127.0.0.1. It writes only to
+# its logs/ and data/ directories.
+
+[Unit]
+Description=MUD chat bot (mud-chat-bot)
+After=network-online.target markov-api.service
+Wants=network-online.target markov-api.service
+
+[Service]
+Type=simple
+User=chatbot
+Group=chatbot
+WorkingDirectory=/srv/chatbot/mud-chat-bot
+# MUD login, API keys and service URLs. Root-owned, mode 0640, group chatbot.
+EnvironmentFile=/etc/chatbot/mud-bot.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node main.js
+# main.js exits after 5 failed reconnects; wait before trying the MUD again.
+Restart=on-failure
+RestartSec=60
+
+MemoryMax=1G
+TasksMax=64
+
+# Sandboxing: read-only filesystem except the bot's own logs/ and data/
+# (data/settings.json holds the LLM prompt and temperature).
+ReadWritePaths=/srv/chatbot/mud-chat-bot/logs /srv/chatbot/mud-chat-bot/data
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# Not set: MemoryDenyWriteExecute=yes breaks Node's JIT compiler.
+# No IPAddressAllow: the bot needs the internet (MUD, Gemini).
+
+[Install]
+WantedBy=multi-user.target

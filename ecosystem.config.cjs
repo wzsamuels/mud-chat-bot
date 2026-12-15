@@ -6,7 +6,7 @@ module.exports = {
     watch: false,
     env: {
       NODE_ENV: 'production',
-      MARKOV_API: 'http://127.0.0.1:3001/generate',
+      MARKOV_API: 'http://127.0.0.1:5001/generate',
       SLM_API: "http://127.0.0.1:8000/generate"
     },
     log_date_format: 'YYYY-MM-DD HH:mm:ss',

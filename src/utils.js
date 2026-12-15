@@ -27,6 +27,8 @@ export function logMessage(message) {
 
 export function formatReply(text, {userName, channelName = null, whisper = false}) {
   let messageToSend;
+  // One reply must be exactly one MUD command: never let a newline through.
+  text = String(text).replace(/[\r\n]+/g, ' ');
 
   if(whisper) {
     console.log("Whisper detected")
