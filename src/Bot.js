@@ -16,8 +16,13 @@ const helpMessage = [
   "@status - Shows ChatBot's current settings for the active AI model.",
   "@weights [corpus=weight ...] - Markov only: replaces the whole mix of training texts, e.g. @weights soda=3 gutenberg=1. Any left out are dropped. With no arguments, shows the mix and what's available.",
   "@chaos [value] - Markov only: sets how wild replies are (0.0 to 1.0).",
-  "How Markov works: each new word is one that followed the last 3 words somewhere in the training texts. Weights set how likely each text is to supply it: at soda=3 gutenberg=1, soda has 3 times the pull, though a text that uses those 3 words more often also gets picked more.",
-  "Chaos is the chance of matching only the last 2 words instead of 3, which allows more possible next words: 0 is the most coherent, 1 is the wildest."
+  "@about - Explains how Markov mode works, and what weights and chaos do."
+];
+
+const aboutMessage = [
+  "Markov mode doesn't understand what you say. It finds some of your words in its training texts, then builds a sentence out from them one word at a time, each time picking a word that appeared next to the same 3 words somewhere in those texts.",
+  "Weights set how likely each text is to supply the next word: at soda=3 gutenberg=1, soda has 3 times the pull, though a text that uses those 3 words more often also gets picked more.",
+  "Chaos is the chance of matching only 2 words instead of 3, which allows more possible next words: 0 is the most coherent, 1 is the wildest."
 ];
 
 export class Bot {
@@ -29,6 +34,7 @@ export class Bot {
   systemCommands = {
     ai: (args) => this.setGenerator(args),
     help: (args) => helpMessage,
+    about: (args) => aboutMessage,
   };
 
   constructor(generator = 'markov') {
