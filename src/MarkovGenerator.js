@@ -1,8 +1,7 @@
 // MarkovGenerator.js: client for markov-api.
 // MARKOV_API is its generate endpoint, e.g. http://127.0.0.1:5001/generate.
-// Personas are presets defined by the API (its personas.json). @weights and
-// @chaos override the current persona's settings. GET /personas lists the
-// personas and the corpora that can be mixed.
+// Replies come from a weighted mix of the API's corpora (training texts), set
+// with @weights, plus a chaos level, set with @chaos.
 // The settings are shared by everyone and saved in data/markov.json.
 
 import fs from 'fs';
@@ -13,6 +12,8 @@ import { logError } from './utils.js';
 const SETTINGS_FILE_PATH = path.join(process.cwd(), 'data', 'markov.json');
 const MAX_TOKENS = 30;
 const MAX_WEIGHT = 1000; // the API's limit
+const DEFAULT_CORPORA = { soda: 1 };
+const DEFAULT_CHAOS = 0.25;
 
 const UNREACHABLE = `[ERROR]: Couldn't reach the Markov API.`;
 
@@ -26,87 +27,52 @@ function parseNumber(text) {
 }
 
 class MarkovGenerator {
-  #persona
-  #corpora = null; // { name: weight }, or null to use the persona's
-  #chaos = null; // 0-1, or null to use the persona's
+  #corpora = DEFAULT_CORPORA; // { name: weight }
+  #chaos = DEFAULT_CHAOS; // 0-1
 
-  constructor(persona = 'modern') {
-    this.#persona = persona;
+  constructor() {
     this.#loadSettings();
   }
 
   commands = {
     status: () => this.status(),
-    markov_persona: (args) => this.updatePersona(args),
     weights: (args) => this.updateWeights(args),
     chaos: (args) => this.updateChaos(args),
   };
 
-  // { default, corpora: [name], personas: [{ name, corpora, chaos }] },
-  // or null (logged) if the API can't be reached.
-  async #fetchInfo() {
+  // The names of the corpora that can be mixed, or null (logged) if the API
+  // can't be reached.
+  async #fetchCorpora() {
     try {
-      const response = await fetch(new URL('personas', MARKOV_API));
+      const response = await fetch(new URL('personas', MARKOV_API)); // also lists the corpora
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
+      return (await response.json()).corpora;
     } catch (error) {
-      logError(error, 'Markov personas');
+      logError(error, 'Markov corpora');
       return null;
     }
   }
 
-  // The settings in effect: the persona's, with any overrides applied. Like the
-  // API, falls back to the default persona if the current one no longer exists.
-  #effective(info) {
-    const find = (name) => info.personas.find((p) => p.name === name);
-    const persona = find(this.#persona) ?? find(info.default);
-    return {
-      corpora: this.#corpora ?? persona?.corpora ?? {},
-      chaos: this.#chaos ?? persona?.chaos ?? 'default',
-    };
-  }
-
-  async status() {
-    const customized = this.#corpora || this.#chaos !== null;
-    const lines = [
+  status() {
+    return [
       `Current AI: Markov`,
-      `Current persona: ${this.#persona}${customized ? ' (customized)' : ''}`,
+      `Current weights: ${formatWeights(this.#corpora)}`,
+      `Current chaos: ${this.#chaos}`,
     ];
-    const info = await this.#fetchInfo();
-    if (!info) return [...lines, UNREACHABLE];
-    const { corpora, chaos } = this.#effective(info);
-    return [...lines, `Current weights: ${formatWeights(corpora)}`, `Current chaos: ${chaos}`];
-  }
-
-  // Load a preset, dropping any @weights and @chaos overrides.
-  async updatePersona(newPersona) {
-    const info = await this.#fetchInfo();
-    if (!info) return [UNREACHABLE];
-
-    const wanted = newPersona?.trim().toLowerCase();
-    const persona = info.personas.find((p) => p.name.toLowerCase() === wanted);
-    if (!persona) {
-      const available = info.personas.map((p) => p.name).join(', ');
-      return [`[ERROR]: ${newPersona || '(none)'} is not a valid persona. Try one of: ${available}.`];
-    }
-    this.#persona = persona.name;
-    this.#corpora = null;
-    this.#chaos = null;
-    this.#saveSettings();
-    return [`Persona updated to ${persona.name} (weights: ${formatWeights(persona.corpora)}, chaos: ${persona.chaos})`];
   }
 
   // "soda=3 gutenberg=1" replaces the whole mix; no arguments shows it.
   async updateWeights(args) {
-    const info = await this.#fetchInfo();
-    if (!info) return [UNREACHABLE];
+    const available = await this.#fetchCorpora();
 
     if (!args) {
+      const example = available?.slice(0, 2).map((c, i) => `${c}=${3 - 2 * i}`).join(' ');
       return [
-        `Current weights: ${formatWeights(this.#effective(info).corpora)}`,
-        `Available: ${info.corpora.join(', ')}. Set them with e.g. @weights ${info.corpora.slice(0, 2).map((c, i) => `${c}=${3 - 2 * i}`).join(' ')}`,
+        `Current weights: ${formatWeights(this.#corpora)}`,
+        available ? `Available: ${available.join(', ')}. Set them with e.g. @weights ${example}` : UNREACHABLE,
       ];
     }
+    if (!available) return [UNREACHABLE];
 
     const corpora = {};
     for (const part of args.replace(/\s*=\s*/g, '=').split(/[\s,]+/).filter(Boolean)) {
@@ -115,9 +81,9 @@ class MarkovGenerator {
       if (extra.length > 0 || weight === null || weight > MAX_WEIGHT) {
         return [`[ERROR]: Couldn't read "${part}". Use corpus=weight, with a weight from 0 to ${MAX_WEIGHT}.`];
       }
-      const corpus = info.corpora.find((c) => c.toLowerCase() === name.toLowerCase());
+      const corpus = available.find((c) => c.toLowerCase() === name.toLowerCase());
       if (!corpus) {
-        return [`[ERROR]: ${name || '(none)'} is not a valid corpus. Try: ${info.corpora.join(', ')}.`];
+        return [`[ERROR]: ${name || '(none)'} is not a valid corpus. Try: ${available.join(', ')}.`];
       }
       corpora[corpus] = weight;
     }
@@ -130,11 +96,8 @@ class MarkovGenerator {
     return [`Weights updated: ${formatWeights(corpora)}`];
   }
 
-  async updateChaos(args) {
-    if (!args) {
-      const info = await this.#fetchInfo();
-      return [info ? `Current chaos: ${this.#effective(info).chaos}` : UNREACHABLE];
-    }
+  updateChaos(args) {
+    if (!args) return [`Current chaos: ${this.#chaos}`];
     const chaos = parseNumber(args);
     if (chaos === null || chaos > 1) {
       return [`[ERROR]: Chaos must be a number between 0 and 1.`];
@@ -148,9 +111,8 @@ class MarkovGenerator {
     try {
       if (!fs.existsSync(SETTINGS_FILE_PATH)) return;
       const settings = JSON.parse(fs.readFileSync(SETTINGS_FILE_PATH, 'utf8'));
-      this.#persona = settings.persona ?? this.#persona;
-      this.#corpora = settings.corpora ?? null;
-      this.#chaos = settings.chaos ?? null;
+      this.#corpora = settings.corpora ?? DEFAULT_CORPORA;
+      this.#chaos = settings.chaos ?? DEFAULT_CHAOS;
     } catch (error) {
       logError(error, 'Error loading Markov settings');
     }
@@ -159,7 +121,7 @@ class MarkovGenerator {
   #saveSettings() {
     try {
       fs.mkdirSync(path.dirname(SETTINGS_FILE_PATH), { recursive: true });
-      const settings = { persona: this.#persona, corpora: this.#corpora, chaos: this.#chaos };
+      const settings = { corpora: this.#corpora, chaos: this.#chaos };
       fs.writeFileSync(SETTINGS_FILE_PATH, JSON.stringify(settings, null, 2), 'utf8');
     } catch (error) {
       logError(error, 'Error saving Markov settings');
@@ -169,11 +131,10 @@ class MarkovGenerator {
   async generateReply(userPrompt, maxTokens = MAX_TOKENS) {
     const payload = {
       prompt: userPrompt,
-      persona: this.#persona,
+      corpora: this.#corpora,
+      chaos: this.#chaos,
       max_new_tokens: maxTokens,
     };
-    if (this.#corpora) payload.corpora = this.#corpora;
-    if (this.#chaos !== null) payload.chaos = this.#chaos;
     try {
       const response = await fetch(MARKOV_API, {
         method: 'POST',

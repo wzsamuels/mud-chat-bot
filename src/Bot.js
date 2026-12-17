@@ -14,7 +14,6 @@ const helpMessage = [
   "@random_prompt - LLM only: switches to a random built-in system prompt.",
   "@clear - LLM only: clears ChatBot's recent chat history.",
   "@status - Shows ChatBot's current settings for the active AI model.",
-  "@markov_persona [name] - Markov only: loads a preset mix of training texts, clearing any custom weights and chaos.",
   "@weights [corpus=weight ...] - Markov only: replaces the whole mix of training texts, e.g. @weights soda=3 gutenberg=1. Any left out are dropped. With no arguments, shows the mix and what's available.",
   "@chaos [value] - Markov only: sets how wild replies are (0.0 to 1.0).",
   "How Markov works: each new word is one that followed the last 3 words somewhere in the training texts. Weights set how likely each text is to supply it: at soda=3 gutenberg=1, soda has 3 times the pull, though a text that uses those 3 words more often also gets picked more.",
