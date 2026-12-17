@@ -17,7 +17,14 @@ const SMART_PROMPT = "You are a very erudite chat bot, highly educated with mult
 const PUNK_PROMPT = "You are an 80's British punk rock anarchist."
 const DANDY_PROMPT = "You are a 19th century Southern dandy, with a sharp wit and a love for fashion and culture."
 
-const DEFAULT_PROMPTS = [ANIME_PROMPT, SNARKY_PROMPT, SMART_PROMPT, PUNK_PROMPT, DANDY_PROMPT];
+// Preset name (lowercase, for @prompt [name]) -> system prompt.
+const DEFAULT_PROMPTS = {
+  anime: ANIME_PROMPT,
+  snarky: SNARKY_PROMPT,
+  smart: SMART_PROMPT,
+  punk: PUNK_PROMPT,
+  dandy: DANDY_PROMPT,
+};
 
 const MAX_CHAT_HISTORY_LENGTH = 20;
 const MAX_PROMPT_HISTORY_LENGTH = 10;

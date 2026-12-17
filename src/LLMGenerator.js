@@ -7,22 +7,19 @@ import { logError } from './utils.js';
 
 const SETTINGS_FILE_PATH = path.join(process.cwd(), 'data', 'settings.json');
 const MAX_TOKENS = 250
+const PRESET_NAMES = Object.keys(DEFAULT_PROMPTS);
 
 class LLMGenerator {
   #ai;
   #chatHistory = [];
   #promptHistory = [];
   temperature = DEFAULT_TEMP;
-  prompt = DEFAULT_PROMPTS[Math.floor(Math.random() * DEFAULT_PROMPTS.length)];
+  prompt = DEFAULT_PROMPTS[PRESET_NAMES[Math.floor(Math.random() * PRESET_NAMES.length)]];
 
   commands = {
     temp: (args) => this.updateTemperature(args),
     prompt: (args) => this.updatePrompt(args),
     clear: (args) => this.clearChatHistory(),
-    random_prompt: (args) => {
-      const randomPrompt = DEFAULT_PROMPTS[Math.floor(Math.random() * DEFAULT_PROMPTS.length)];
-      return this.updatePrompt(randomPrompt);
-    },
     status: (args) => this.status(),
   }
 
@@ -140,10 +137,13 @@ class LLMGenerator {
     }
   }
 
+  // A preset's name loads that preset; any other text becomes the prompt itself.
+  // No arguments lists the presets.
   updatePrompt(newPrompt) {
-    if (!newPrompt || typeof newPrompt !== 'string') {
-      return [`Invalid prompt, idiot.`];
+    if (!newPrompt) {
+      return [`Preset prompts: ${PRESET_NAMES.join(', ')}. Use @prompt [name] to load one, or @prompt [text] to write your own.`];
     }
+    const preset = PRESET_NAMES.find((name) => name === newPrompt.toLowerCase());
 
     this.clearChatHistory();
     this.#promptHistory.push(this.prompt);
@@ -152,9 +152,9 @@ class LLMGenerator {
       this.#promptHistory.shift();
     }
     
-    this.prompt = newPrompt;
+    this.prompt = preset ? DEFAULT_PROMPTS[preset] : newPrompt;
     this.#saveSettings();
-    return [`Prompt updated.`];
+    return [preset ? `Prompt updated to the ${preset} preset.` : `Prompt updated.`];
   }
 
   updateTemperature(newTemp) {
